@@ -849,7 +849,7 @@ async function loadIssuedBooks() {
 
 function updateIssueButton(issuedBooks) {
 
-    const buttons =
+const buttons =
         document.querySelectorAll(
             '#profileSection > button[onclick="showIssueBook()"]'
         );
@@ -2597,5 +2597,271 @@ function downloadBookHistoryReport() {
     };
     logo.onerror = function () {
         createBookReport(null);
+    };
+}
+
+
+// =====================================================
+// STUDENT LIBRARY REPORT - ADMIN DASHBOARD
+// =====================================================
+
+let currentStudentPDF = null;
+
+
+async function generateStudentLibraryReport() {
+
+    if (!currentStudent) {
+
+        alert("Select a student first");
+
+        return;
+    }
+
+    const status =
+        document.getElementById("studentReportStatus");
+
+    if (status) {
+        status.textContent = "Generating report...";
+    }
+
+    try {
+
+        const response =
+            await fetch(
+                API.trim() +
+                "/students/" +
+                encodeURIComponent(currentStudent.roll) +
+                "/history"
+            );
+
+        const records =
+            await response.json();
+
+        if (!response.ok) {
+
+            throw new Error(
+                records.error ||
+                "Failed to load student history"
+            );
+        }
+
+        if (!window.jspdf || !window.jspdf.jsPDF) {
+
+            throw new Error(
+                "jsPDF library is not loaded"
+            );
+        }
+
+        const { jsPDF } =
+            window.jspdf;
+
+        const doc =
+            new jsPDF({
+                orientation: "landscape"
+            });
+
+        doc.setFontSize(16);
+
+        doc.text(
+            "UCEN JNTUK",
+            148,
+            15,
+            {
+                align: "center"
+            }
+        );
+
+        doc.setFontSize(12);
+
+        doc.text(
+            "Central Library",
+            148,
+            22,
+            {
+                align: "center"
+            }
+        );
+
+        doc.text(
+            "Student Library Report",
+            148,
+            30,
+            {
+                align: "center"
+            }
+        );
+
+        doc.setFontSize(10);
+
+        doc.text(
+            "Name: " + (currentStudent.name || "-"),
+            14,
+            42
+        );
+
+        doc.text(
+            "Roll: " + (currentStudent.roll || "-"),
+            14,
+            49
+        );
+
+        doc.text(
+            "Branch: " + (currentStudent.branch || "-"),
+            14,
+            56
+        );
+
+        doc.text(
+            "Phone: " + (currentStudent.phone || "-"),
+            14,
+            63
+        );
+
+        doc.text(
+            "Generated: " + new Date().toLocaleString(),
+            14,
+            70
+        );
+
+        const rows =
+            Array.isArray(records)
+                ? records.map((record, index) => [
+
+                    index + 1,
+
+                    record.book_name || "-",
+
+                    record.author || "-",
+
+                    formatDate(record.issue_date),
+
+                    formatDate(record.due_date),
+
+                    formatDate(record.return_date),
+
+                    record.status || "-"
+
+                ])
+                : [];
+
+        doc.autoTable({
+
+            startY: 77,
+
+            head: [[
+                "S.No",
+                "Book Name",
+                "Author",
+                "Issue Date",
+                "Due Date",
+                "Return Date",
+                "Status"
+            ]],
+
+            body: rows.length
+                ? rows
+                : [[
+                    "-",
+                    "No borrowing history",
+                    "-",
+                    "-",
+                    "-",
+                    "-",
+                    "-"
+                ]],
+
+            theme: "grid",
+
+            styles: {
+                fontSize: 9
+            }
+
+        });
+
+        currentStudentPDF = doc;
+
+        if (status) {
+            status.textContent =
+                "Report generated successfully.";
+        }
+
+        return doc;
+
+    } catch (error) {
+
+        console.error(error);
+
+        if (status) {
+            status.textContent =
+                "Unable to generate report.";
+        }
+
+        alert(
+            error.message ||
+            "Unable to generate student report"
+        );
+
+        return null;
+    }
+}
+
+
+// ================= DOWNLOAD STUDENT REPORT =================
+
+async function downloadStudentLibraryReport() {
+
+    const doc =
+        currentStudentPDF ||
+        await generateStudentLibraryReport();
+
+    if (!doc) {
+        return;
+    }
+
+    doc.save(
+        "Student_Library_Report_" +
+        currentStudent.roll +
+        ".pdf"
+    );
+}
+
+
+// ================= PRINT STUDENT REPORT =================
+
+async function printStudentLibraryReport() {
+
+    const doc =
+        currentStudentPDF ||
+        await generateStudentLibraryReport();
+
+    if (!doc) {
+        return;
+    }
+
+    const blob =
+        doc.output("blob");
+
+    const url =
+        URL.createObjectURL(blob);
+
+    const printWindow =
+        window.open(url, "_blank");
+
+    if (!printWindow) {
+
+        URL.revokeObjectURL(url);
+
+        alert(
+            "Please allow pop-ups to print the report."
+        );
+
+        return;
+    }
+
+    printWindow.onload = function () {
+
+        printWindow.focus();
+
+        printWindow.print();
     };
 }
