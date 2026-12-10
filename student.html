@@ -264,7 +264,7 @@ async function sendOTP() {
 
         const response = await fetch(
 
-            "http://10.61.33.244:5000/api/student/send-otp",
+            "http://10.61.33.244:5000",
 
             {
                 method: "POST",
@@ -351,7 +351,7 @@ async function verifyOTP() {
 
         const response = await fetch(
 
-            "http://10.61.33.244:5000/api/student/verify-otp",
+            "http://10.61.33.244:5000",
 
             {
                 method: "POST",
@@ -427,7 +427,7 @@ async function loadStudentDashboard(roll) {
 
         const response = await fetch(
 
-            "http://10.61.33.244:5000/api/student/" +
+            "http://10.61.33.244:5000" +
             encodeURIComponent(roll) +
             "/dashboard"
 
