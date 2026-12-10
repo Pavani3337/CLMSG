@@ -1,21 +1,115 @@
+require("dotenv").config();
+
 const express = require("express");
 const cors = require("cors");
+const crypto = require("crypto");
 
 const pool = require("./db");
 
 const app = express();
 
-
-const crypto = require("crypto");
-
-const otpStore = new Map();
-
-
-
 app.use(cors());
 app.use(express.json());
 
 const MAX_BOOK_LIMIT = 4;
+
+const OTP_EXPIRY =
+    Number(process.env.OTP_EXPIRY_MINUTES || 5) * 60 * 1000;
+
+const STUDENT_AUTH_SECRET =
+    process.env.STUDENT_AUTH_SECRET;
+
+if (!STUDENT_AUTH_SECRET) {
+    throw new Error(
+        "STUDENT_AUTH_SECRET is missing from .env"
+    );
+}
+
+// ================= AUTHENTICATION STORAGE =================
+
+const otpStore = new Map();
+const studentSessions = new Map();
+const otpCooldown = new Map();
+
+const MAX_OTP_ATTEMPTS = 5;
+const OTP_RESEND_COOLDOWN = 60 * 1000;
+const STUDENT_SESSION_EXPIRY = 8 * 60 * 60 * 1000;
+
+
+// ================= SECURITY HELPERS =================
+
+function hashOTP(roll, otp) {
+
+    return crypto
+        .createHmac("sha256", STUDENT_AUTH_SECRET)
+        .update(roll + ":" + otp)
+        .digest("hex");
+
+}
+
+
+function hashToken(token) {
+
+    return crypto
+        .createHash("sha256")
+        .update(token)
+        .digest("hex");
+
+}
+
+
+function authenticateStudent(req, res, next) {
+
+    const authorization =
+        req.headers.authorization;
+
+    if (
+        !authorization ||
+        !authorization.startsWith("Bearer ")
+    ) {
+
+        return res.status(401).json({
+            error: "Student login required"
+        });
+
+    }
+
+    const token =
+        authorization.substring(7);
+
+    const tokenHash =
+        hashToken(token);
+
+    const session =
+        studentSessions.get(tokenHash);
+
+    if (!session) {
+
+        return res.status(401).json({
+            error: "Invalid or expired student session"
+        });
+
+    }
+
+    if (Date.now() > session.expires) {
+
+        studentSessions.delete(tokenHash);
+
+        return res.status(401).json({
+            error: "Student session expired. Please login again."
+        });
+
+    }
+
+    req.student = {
+        id: session.studentId,
+        roll: session.roll,
+        tokenHash: tokenHash
+    };
+
+    next();
+
+}
 
 
 // ================= HOME =================
@@ -390,18 +484,10 @@ app.delete("/api/books/:serial", async (req, res) => {
 
 // ================= ISSUE BOOK =================
 
-
-
-// ================= ISSUE BOOK =================
-
 app.post("/api/transactions/issue", async (req, res) => {
 
-    const {
-        roll,
-        serial
-    } = req.body;
+    const { roll, serial } = req.body;
 
-    // Frontend only needs to send roll and book serial
     if (!roll || !serial) {
 
         return res.status(400).json({
@@ -410,7 +496,6 @@ app.post("/api/transactions/issue", async (req, res) => {
 
     }
 
-    // Get current date in YYYY-MM-DD format
     const now = new Date();
 
     const issueDate =
@@ -420,7 +505,6 @@ app.post("/api/transactions/issue", async (req, res) => {
         "-" +
         String(now.getDate()).padStart(2, "0");
 
-    // Due date = issue date + 15 days
     const due = new Date(now);
     due.setDate(due.getDate() + 15);
 
@@ -436,8 +520,6 @@ app.post("/api/transactions/issue", async (req, res) => {
     try {
 
         await connection.beginTransaction();
-
-        // ================= FIND STUDENT =================
 
         const [students] = await connection.query(
 
@@ -463,8 +545,6 @@ app.post("/api/transactions/issue", async (req, res) => {
 
         const student = students[0];
 
-        // ================= CURRENT ISSUED COUNT =================
-
         const [issuedBooks] = await connection.query(
 
             `SELECT COUNT(*) AS count
@@ -479,30 +559,19 @@ app.post("/api/transactions/issue", async (req, res) => {
         const currentIssuedCount =
             Number(issuedBooks[0].count);
 
-        // ================= MAXIMUM 4 BOOKS =================
-
         if (currentIssuedCount >= MAX_BOOK_LIMIT) {
 
             await connection.rollback();
 
             return res.status(400).json({
-
-                error:
-                    "Book issue limit reached. A student can have a maximum of 4 books."
-
+                error: "Book issue limit reached. A student can have a maximum of 4 books."
             });
 
         }
 
-        // ================= FIND AND LOCK BOOK =================
-
         const [books] = await connection.query(
 
-            `SELECT
-                id,
-                name,
-                author,
-                available_copies
+            `SELECT id, name, author, available_copies
              FROM books
              WHERE serial = ?
              FOR UPDATE`,
@@ -523,8 +592,6 @@ app.post("/api/transactions/issue", async (req, res) => {
 
         const book = books[0];
 
-        // ================= CHECK AVAILABILITY =================
-
         if (book.available_copies <= 0) {
 
             await connection.rollback();
@@ -535,8 +602,6 @@ app.post("/api/transactions/issue", async (req, res) => {
 
         }
 
-        // ================= CHECK DUPLICATE =================
-
         const [activeIssue] = await connection.query(
 
             `SELECT id
@@ -545,10 +610,7 @@ app.post("/api/transactions/issue", async (req, res) => {
              AND book_id = ?
              AND status = 'Issued'`,
 
-            [
-                student.id,
-                book.id
-            ]
+            [student.id, book.id]
 
         );
 
@@ -561,8 +623,6 @@ app.post("/api/transactions/issue", async (req, res) => {
             });
 
         }
-
-        // ================= CREATE TRANSACTION =================
 
         const [result] = await connection.query(
 
@@ -585,75 +645,49 @@ app.post("/api/transactions/issue", async (req, res) => {
 
         );
 
-        // ================= DECREASE AVAILABLE COPIES =================
-
         await connection.query(
 
             `UPDATE books
-             SET available_copies =
-                 available_copies - 1
+             SET available_copies = available_copies - 1
              WHERE id = ?`,
 
             [book.id]
 
         );
 
-        // ================= LIBRARY LOG =================
-
         await connection.query(
 
             `INSERT INTO library_logs
-            (
-                student_id,
-                book_id,
-                operation
-            )
+            (student_id, book_id, operation)
             VALUES (?, ?, 'Issued')`,
 
-            [
-                student.id,
-                book.id
-            ]
+            [student.id, book.id]
 
         );
 
         await connection.commit();
 
-        const newIssuedCount =
-            currentIssuedCount + 1;
-
-        // ================= RESPONSE =================
-
         res.status(201).json({
 
             message: "Book issued successfully",
 
-            transactionId:
-                result.insertId,
+            transactionId: result.insertId,
 
-            student:
-                student.name,
+            student: student.name,
 
-            roll:
-                roll,
+            roll: roll,
 
-            book:
-                book.name,
+            book: book.name,
 
-            serial:
-                serial,
+            serial: serial,
 
-            issueDate:
-                issueDate,
+            issueDate: issueDate,
 
-            dueDate:
-                dueDate,
+            dueDate: dueDate,
 
-            issuedBooks:
-                newIssuedCount,
+            issuedBooks: currentIssuedCount + 1,
 
-            bookLimit:
-                MAX_BOOK_LIMIT
+            bookLimit: MAX_BOOK_LIMIT
 
         });
 
@@ -676,15 +710,11 @@ app.post("/api/transactions/issue", async (req, res) => {
 });
 
 
-
-
 // ================= RETURN BOOK =================
 
 app.post("/api/transactions/return", async (req, res) => {
 
-    const {
-        transactionId
-    } = req.body;
+    const { transactionId } = req.body;
 
     if (!transactionId) {
 
@@ -703,18 +733,11 @@ app.post("/api/transactions/return", async (req, res) => {
         "-" +
         String(now.getDate()).padStart(2, "0");
 
-
-
-
-
     const connection = await pool.getConnection();
 
     try {
 
         await connection.beginTransaction();
-
-
-        // Find active transaction
 
         const [transactions] = await connection.query(
 
@@ -758,9 +781,6 @@ app.post("/api/transactions/return", async (req, res) => {
 
         const transaction = transactions[0];
 
-
-        // Mark returned
-
         await connection.query(
 
             `UPDATE book_transactions
@@ -768,49 +788,29 @@ app.post("/api/transactions/return", async (req, res) => {
                  status = 'Returned'
              WHERE id = ?`,
 
-            [
-                returnDate,
-                transactionId
-            ]
+            [returnDate, transactionId]
 
         );
-
-
-        // Restore available copy
 
         await connection.query(
 
             `UPDATE books
-             SET available_copies =
-                 available_copies + 1
+             SET available_copies = available_copies + 1
              WHERE id = ?`,
 
             [transaction.book_id]
 
         );
 
-
-        // Add library log
-
         await connection.query(
 
             `INSERT INTO library_logs
-            (
-                student_id,
-                book_id,
-                operation
-            )
+            (student_id, book_id, operation)
             VALUES (?, ?, 'Returned')`,
 
-            [
-                transaction.student_id,
-                transaction.book_id
-            ]
+            [transaction.student_id, transaction.book_id]
 
         );
-
-
-        // Get new current count
 
         const [issuedBooks] = await connection.query(
 
@@ -826,9 +826,7 @@ app.post("/api/transactions/return", async (req, res) => {
         const currentIssuedCount =
             Number(issuedBooks[0].count);
 
-
         await connection.commit();
-
 
         res.json({
 
@@ -885,7 +883,6 @@ app.get("/api/students/:roll/history", async (req, res) => {
 
         const roll = req.params.roll;
 
-
         const [rows] = await pool.query(
 
             `SELECT
@@ -917,7 +914,6 @@ app.get("/api/students/:roll/history", async (req, res) => {
 
         );
 
-
         res.json(rows);
 
     } catch (error) {
@@ -940,7 +936,6 @@ app.get("/api/books/:serial/history", async (req, res) => {
     try {
 
         const serial = req.params.serial;
-
 
         const [rows] = await pool.query(
 
@@ -973,7 +968,6 @@ app.get("/api/books/:serial/history", async (req, res) => {
 
         );
 
-
         res.json(rows);
 
     } catch (error) {
@@ -1003,7 +997,6 @@ app.post("/api/students/import", async (req, res) => {
             photo
         } = req.body;
 
-
         if (!name || !roll || !branch) {
 
             return res.status(400).json({
@@ -1012,7 +1005,6 @@ app.post("/api/students/import", async (req, res) => {
 
         }
 
-
         const [existing] = await pool.query(
 
             "SELECT id FROM students WHERE roll = ?",
@@ -1020,7 +1012,6 @@ app.post("/api/students/import", async (req, res) => {
             [roll]
 
         );
-
 
         if (existing.length > 0) {
 
@@ -1044,7 +1035,6 @@ app.post("/api/students/import", async (req, res) => {
 
             );
 
-
             return res.json({
 
                 message: "Student updated successfully",
@@ -1055,17 +1045,10 @@ app.post("/api/students/import", async (req, res) => {
 
         }
 
-
         await pool.query(
 
             `INSERT INTO students
-            (
-                name,
-                roll,
-                phone,
-                branch,
-                photo
-            )
+            (name, roll, phone, branch, photo)
             VALUES (?, ?, ?, ?, ?)`,
 
             [
@@ -1077,7 +1060,6 @@ app.post("/api/students/import", async (req, res) => {
             ]
 
         );
-
 
         res.status(201).json({
 
@@ -1116,7 +1098,6 @@ app.delete("/api/students/:id", async (req, res) => {
 
         );
 
-
         if (students.length === 0) {
 
             return res.status(404).json({
@@ -1125,9 +1106,7 @@ app.delete("/api/students/:id", async (req, res) => {
 
         }
 
-
         const roll = students[0].roll;
-
 
         await pool.query(
 
@@ -1139,7 +1118,6 @@ app.delete("/api/students/:id", async (req, res) => {
 
         );
 
-
         await pool.query(
 
             "DELETE FROM students WHERE id = ?",
@@ -1147,7 +1125,6 @@ app.delete("/api/students/:id", async (req, res) => {
             [id]
 
         );
-
 
         res.json({
             message: "Student deleted successfully"
@@ -1182,7 +1159,6 @@ app.get("/api/students/deleted/:roll", async (req, res) => {
 
         );
 
-
         if (rows.length > 0) {
 
             return res.json({
@@ -1190,7 +1166,6 @@ app.get("/api/students/deleted/:roll", async (req, res) => {
             });
 
         }
-
 
         res.status(404).json({
             deleted: false
@@ -1217,7 +1192,6 @@ app.get("/api/reports/library", async (req, res) => {
 
         const { from, to } = req.query;
 
-
         if (!from || !to) {
 
             return res.status(400).json({
@@ -1225,7 +1199,6 @@ app.get("/api/reports/library", async (req, res) => {
             });
 
         }
-
 
         const [logs] = await pool.query(
 
@@ -1270,7 +1243,6 @@ app.get("/api/reports/library", async (req, res) => {
 
         );
 
-
         res.json({
 
             from: from,
@@ -1296,7 +1268,6 @@ app.get("/api/reports/library", async (req, res) => {
 });
 
 
-// ================= START SERVER =================
 
 // ================= STUDENT SEND OTP =================
 
@@ -1304,120 +1275,124 @@ app.post("/api/student/send-otp", async (req, res) => {
 
     try {
 
-        const {
-            roll,
-            phone
-        } = req.body;
-
+        const { roll, phone } = req.body;
 
         if (!roll || !phone) {
 
             return res.status(400).json({
+                error: "Roll number and phone number are required"
+            });
 
-                message:
-                    "Roll number and mobile number are required"
+        }
+
+        // Check resend cooldown
+
+        const lastRequest = otpCooldown.get(roll);
+
+        if (
+            lastRequest &&
+            Date.now() - lastRequest < OTP_RESEND_COOLDOWN
+        ) {
+
+            const remaining = Math.ceil(
+                (OTP_RESEND_COOLDOWN -
+                (Date.now() - lastRequest)) / 1000
+            );
+
+            return res.status(429).json({
+
+                error: `Please wait ${remaining} seconds before requesting another OTP`
 
             });
 
         }
 
+        // Verify student details
 
         const [students] = await pool.query(
 
-            `SELECT
-                id,
-                name,
-                roll,
-                phone,
-                branch
-
+            `SELECT id, name, roll, phone, branch
              FROM students
-
              WHERE roll = ?
              AND phone = ?
              AND is_active = TRUE`,
 
-            [
-                roll,
-                phone
-            ]
+            [roll, phone]
 
         );
-
 
         if (students.length === 0) {
 
             return res.status(404).json({
 
-                message:
-                    "Student not found"
+                error: "Invalid roll number or registered phone number"
 
             });
 
         }
 
+        const student = students[0];
 
-        const otp =
+        // Generate six-digit OTP
 
-            crypto
-            .randomInt(
-                100000,
-                1000000
-            )
-            .toString();
+        const otp = crypto.randomInt(
+            100000,
+            1000000
+        ).toString();
 
+        // Store hashed OTP
 
-        otpStore.set(
+        otpStore.set(roll, {
 
-            roll,
+            otpHash: hashOTP(roll, otp),
 
-            {
+            studentId: student.id,
 
-                otp: otp,
+            roll: student.roll,
 
-                expires:
-                    Date.now() +
-                    5 * 60 * 1000
+            expiresAt: Date.now() + OTP_EXPIRY,
 
-            }
+            attempts: 0
 
-        );
+        });
 
+        otpCooldown.set(roll, Date.now());
 
-        /*
-           Development only.
+        // Development-only OTP display
 
-           Later this OTP will be sent
-           through an actual SMS provider.
-        */
+        if (process.env.NODE_ENV !== "production") {
 
-        console.log(
-            "Development OTP for",
-            roll,
-            ":",
-            otp
-        );
+            console.log("--------------------------------");
 
+            console.log("CLMSG STUDENT OTP");
+
+            console.log("Roll Number:", roll);
+
+            console.log("OTP:", otp);
+
+            console.log("Expires in:", OTP_EXPIRY / 60000, "minutes");
+
+            console.log("--------------------------------");
+
+        }
 
         res.json({
 
             success: true,
 
-            message:
-                "OTP generated successfully"
+            message: "OTP generated successfully. Check the backend terminal during development.",
+
+            expiresInMinutes: OTP_EXPIRY / 60000
 
         });
-
 
     } catch (error) {
 
         console.error(error);
 
-
         res.status(500).json({
 
-            message:
-                "Server error"
+            error: "Failed to generate OTP"
 
         });
 
@@ -1432,126 +1407,182 @@ app.post("/api/student/verify-otp", async (req, res) => {
 
     try {
 
-        const {
-            roll,
-            otp
-        } = req.body;
-
+        const { roll, otp } = req.body;
 
         if (!roll || !otp) {
 
             return res.status(400).json({
 
-                message:
-                    "Roll number and OTP are required"
+                error: "Roll number and OTP are required"
 
             });
 
         }
 
-
-        const savedOTP =
-            otpStore.get(roll);
-
+        const savedOTP = otpStore.get(roll);
 
         if (!savedOTP) {
 
             return res.status(400).json({
 
-                message:
-                    "OTP not found or expired"
+                error: "OTP not found. Please request a new OTP."
 
             });
 
         }
 
+        // Check expiry
 
-        if (
-            Date.now() >
-            savedOTP.expires
-        ) {
+        if (Date.now() > savedOTP.expiresAt) {
 
             otpStore.delete(roll);
 
-
             return res.status(400).json({
 
-                message:
-                    "OTP expired"
+                error: "OTP expired. Please request a new OTP."
 
             });
 
         }
 
+        // Check maximum attempts
 
-        if (
-            savedOTP.otp !== otp
-        ) {
+        if (savedOTP.attempts >= MAX_OTP_ATTEMPTS) {
 
-            return res.status(400).json({
+            otpStore.delete(roll);
 
-                message:
-                    "Invalid OTP"
+            return res.status(429).json({
+
+                error: "Maximum OTP attempts exceeded. Please request a new OTP."
 
             });
 
         }
 
+        // Compare OTP hashes safely
+
+        const submittedHash = hashOTP(roll, String(otp));
+
+        const savedHash = savedOTP.otpHash;
+
+        const isValid = crypto.timingSafeEqual(
+
+            Buffer.from(submittedHash, "hex"),
+
+            Buffer.from(savedHash, "hex")
+
+        );
+
+        if (!isValid) {
+
+            savedOTP.attempts++;
+
+            if (savedOTP.attempts >= MAX_OTP_ATTEMPTS) {
+
+                otpStore.delete(roll);
+
+                return res.status(429).json({
+
+                    error: "Maximum OTP attempts exceeded. Please request a new OTP."
+
+                });
+
+            }
+
+            return res.status(400).json({
+
+                error: "Invalid OTP. Please try again.",
+
+                attemptsRemaining:
+                    MAX_OTP_ATTEMPTS - savedOTP.attempts
+
+            });
+
+        }
+
+        // OTP verified successfully
 
         otpStore.delete(roll);
 
+        otpCooldown.delete(roll);
 
-        const [students] =
-            await pool.query(
+        // Verify student again using saved student ID
 
-                `SELECT
-                    id,
-                    name,
-                    roll,
-                    phone,
-                    branch
+        const [students] = await pool.query(
 
-                 FROM students
+            `SELECT id, name, roll, phone, branch
+             FROM students
+             WHERE id = ?
+             AND roll = ?
+             AND is_active = TRUE`,
 
-                 WHERE roll = ?
-                 AND is_active = TRUE`,
+            [
+                savedOTP.studentId,
+                savedOTP.roll
+            ]
 
-                [roll]
-
-            );
-
+        );
 
         if (students.length === 0) {
 
             return res.status(404).json({
 
-                message:
-                    "Student not found"
+                error: "Student account not found or inactive"
 
             });
 
         }
 
+        const student = students[0];
+
+        // Generate authentication token
+
+        const token = crypto.randomBytes(32).toString("hex");
+
+        const tokenHash = hashToken(token);
+
+        studentSessions.set(tokenHash, {
+
+            studentId: student.id,
+
+            roll: student.roll,
+
+            expiresAt:
+                Date.now() + STUDENT_SESSION_EXPIRY
+
+        });
 
         res.json({
 
             success: true,
 
-            student:
-                students[0]
+            message: "Student login successful",
+
+            token: token,
+
+            student: {
+
+                id: student.id,
+
+                name: student.name,
+
+                roll: student.roll,
+
+                phone: student.phone,
+
+                branch: student.branch
+
+            }
 
         });
-
 
     } catch (error) {
 
         console.error(error);
 
-
         res.status(500).json({
 
-            message:
-                "Server error"
+            error: "OTP verification failed"
 
         });
 
@@ -1560,172 +1591,241 @@ app.post("/api/student/verify-otp", async (req, res) => {
 });
 
 
-// ================= STUDENT DASHBOARD =================
+// ================= PROTECTED STUDENT DASHBOARD =================
 
 app.get(
-    "/api/student/:roll/dashboard",
+    "/api/student/me/dashboard",
+    authenticateStudent,
     async (req, res) => {
 
-    try {
+        try {
 
-        const roll =
-            req.params.roll;
+            const [students] = await pool.query(
 
-
-        const [students] =
-            await pool.query(
-
-                `SELECT
-                    id,
-                    name,
-                    roll,
-                    phone,
-                    branch
-
+                `SELECT id, name, roll, phone, branch
                  FROM students
-
-                 WHERE roll = ?
+                 WHERE id = ?
                  AND is_active = TRUE`,
 
-                [roll]
+                [req.student.id]
 
             );
 
+            if (students.length === 0) {
 
-        if (students.length === 0) {
+                return res.status(404).json({
 
-            return res.status(404).json({
+                    error: "Student account not found"
 
-                message:
-                    "Student not found"
+                });
+
+            }
+
+            const student = students[0];
+
+            // Fetch currently issued books
+
+            const [issued] = await pool.query(
+
+                `SELECT
+                    bt.id AS transaction_id,
+                    b.serial,
+                    b.name AS book_name,
+                    b.author,
+                    bt.issue_date,
+                    bt.due_date,
+                    bt.status
+
+                 FROM book_transactions bt
+
+                 JOIN books b
+                 ON bt.book_id = b.id
+
+                 WHERE bt.student_id = ?
+                 AND bt.status = 'Issued'
+
+                 ORDER BY bt.id DESC`,
+
+                [student.id]
+
+            );
+
+            // Fetch complete borrowing history
+
+            const [history] = await pool.query(
+
+                `SELECT
+                    bt.id AS transaction_id,
+                    b.serial,
+                    b.name AS book_name,
+                    b.author,
+                    bt.issue_date,
+                    bt.due_date,
+                    bt.return_date,
+                    bt.status
+
+                 FROM book_transactions bt
+
+                 JOIN books b
+                 ON bt.book_id = b.id
+
+                 WHERE bt.student_id = ?
+
+                 ORDER BY bt.id DESC`,
+
+                [student.id]
+
+            );
+
+            res.json({
+
+                student: {
+
+                    id: student.id,
+
+                    name: student.name,
+
+                    roll: student.roll,
+
+                    phone: student.phone,
+
+                    branch: student.branch
+
+                },
+
+                issuedBooks: issued.length,
+
+                bookLimit: MAX_BOOK_LIMIT,
+
+                issued: issued,
+
+                history: history
+
+            });
+
+        } catch (error) {
+
+            console.error(error);
+
+            res.status(500).json({
+
+                error: "Failed to load student dashboard"
 
             });
 
         }
 
-
-        const student =
-            students[0];
-
-
-        /* CURRENTLY ISSUED BOOKS */
-
-        const [issued] =
-            await pool.query(
-
-                `SELECT
-                    b.name AS book_name,
-                    b.author,
-                    t.issue_date,
-                    t.due_date,
-                    t.status
-
-                 FROM book_transactions t
-
-                 JOIN books b
-                 ON t.book_id = b.id
-
-                 WHERE t.student_id = ?
-
-                 AND t.status = 'Issued'
-
-                 ORDER BY
-                    t.issue_date DESC`,
-
-                [student.id]
-
-            );
-
-
-        /* COMPLETE HISTORY */
-
-        const [history] =
-            await pool.query(
-
-                `SELECT
-                    b.name AS book_name,
-                    b.author,
-                    t.issue_date,
-                    t.due_date,
-                    t.return_date,
-                    t.status
-
-                 FROM book_transactions t
-
-                 JOIN books b
-                 ON t.book_id = b.id
-
-                 WHERE t.student_id = ?
-
-                 ORDER BY
-                    t.issue_date DESC`,
-
-                [student.id]
-
-            );
-
-
-        res.json({
-
-            student: {
-
-                name:
-                    student.name,
-
-                roll:
-                    student.roll,
-
-                branch:
-                    student.branch
-
-            },
-
-            issuedBooks:
-                issued.length,
-
-            bookLimit:
-                MAX_BOOK_LIMIT,
-
-            issued:
-                issued,
-
-            history:
-                history
-
-        });
-
-
-    } catch (error) {
-
-        console.error(error);
-
-
-        res.status(500).json({
-
-            message:
-                "Server error"
-
-        });
-
     }
-
-});
-
-
-// ================= START SERVER =================
-
-const PORT =
-    process.env.PORT || 5000;
+);
 
 
-app.listen(
-    PORT,
-    "0.0.0.0",
-    () => {
+// ================= PROTECTED STUDENT HISTORY =================
 
-        console.log(
-            `CLMSG Backend running at  http://10.61.33.244:${PORT}`
-        );
+app.get(
+    "/api/student/me/history",
+    authenticateStudent,
+    async (req, res) => {
+
+        try {
+
+            const [history] = await pool.query(
+
+                `SELECT
+                    bt.id AS transaction_id,
+                    s.name AS student_name,
+                    s.roll,
+                    s.branch,
+                    b.serial,
+                    b.name AS book_name,
+                    b.author,
+                    bt.issue_date,
+                    bt.due_date,
+                    bt.return_date,
+                    bt.status
+
+                 FROM book_transactions bt
+
+                 JOIN students s
+                 ON bt.student_id = s.id
+
+                 JOIN books b
+                 ON bt.book_id = b.id
+
+                 WHERE bt.student_id = ?
+
+                 ORDER BY bt.id DESC`,
+
+                [req.student.id]
+
+            );
+
+            res.json(history);
+
+        } catch (error) {
+
+            console.error(error);
+
+            res.status(500).json({
+
+                error: "Failed to fetch student history"
+
+            });
+
+        }
 
     }
 );
+
+
+// ================= STUDENT LOGOUT =================
+
+app.post(
+    "/api/student/logout",
+    authenticateStudent,
+    async (req, res) => {
+
+        try {
+
+            studentSessions.delete(req.student.tokenHash);
+
+            res.json({
+
+                success: true,
+
+                message: "Student logged out successfully"
+
+            });
+
+        } catch (error) {
+
+            console.error(error);
+
+            res.status(500).json({
+
+                error: "Logout failed"
+
+            });
+
+        }
+
+    }
+);
+
+
+// ================= SERVER START =================
+
+const PORT = process.env.PORT || 5000;
+
+app.listen(PORT, "0.0.0.0", () => {
+
+    console.log("--------------------------------");
+
+    console.log("CLMSG Backend Started");
+
+    console.log(`Port: ${PORT}`);
+
+    console.log(`Backend: http://10.61.33.244:${PORT}`);
+
+    console.log("--------------------------------");
+
+});
