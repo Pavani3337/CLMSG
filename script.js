@@ -2608,145 +2608,93 @@ function downloadBookHistoryReport() {
 let currentStudentPDF = null;
 
 
+
 async function generateStudentLibraryReport() {
-
     if (!currentStudent) {
-
         alert("Select a student first");
-
         return;
     }
 
-    const status =
-        document.getElementById("studentReportStatus");
+    const status = document.getElementById("studentReportStatus");
 
-    if (status) {
-        status.textContent = "Generating report...";
-    }
+    if (status) status.textContent = "Generating report...";
 
     try {
+        const response = await fetch(
+            API.trim() + "/students/" +
+            encodeURIComponent(currentStudent.roll) + "/history"
+        );
 
-        const response =
-            await fetch(
-                API.trim() +
-                "/students/" +
-                encodeURIComponent(currentStudent.roll) +
-                "/history"
-            );
-
-        const records =
-            await response.json();
+        const records = await response.json();
 
         if (!response.ok) {
-
-            throw new Error(
-                records.error ||
-                "Failed to load student history"
-            );
+            throw new Error(records.error || "Failed to load student history");
         }
 
         if (!window.jspdf || !window.jspdf.jsPDF) {
-
-            throw new Error(
-                "jsPDF library is not loaded"
-            );
+            throw new Error("jsPDF library is not loaded");
         }
 
-        const { jsPDF } =
-            window.jspdf;
+        const { jsPDF } = window.jspdf;
 
-        const doc =
-            new jsPDF({
-                orientation: "landscape"
-            });
+        const doc = new jsPDF({
+            orientation: "landscape"
+        });
 
+        // Load JNTUK logo
+        const logo = new Image();
+
+        await new Promise((resolve, reject) => {
+            logo.onload = resolve;
+            logo.onerror = () => reject(
+                new Error("Unable to load JNTUK logo. Check logo.png.")
+            );
+            logo.src = "logo.png";
+        });
+
+        // Add logo at the top centre
+        doc.addImage(logo, "PNG", 138, 7, 20, 20);
+
+        // Report heading
         doc.setFontSize(16);
-
-        doc.text(
-            "UCEN JNTUK",
-            148,
-            15,
-            {
-                align: "center"
-            }
-        );
+        doc.text("UCEN JNTUK", 148, 34, { align: "center" });
 
         doc.setFontSize(12);
+        doc.text("Central Library", 148, 41, { align: "center" });
 
-        doc.text(
-            "Central Library",
-            148,
-            22,
-            {
-                align: "center"
-            }
-        );
+        doc.text("Student Library Report", 148, 49, {
+            align: "center"
+        });
 
-        doc.text(
-            "Student Library Report",
-            148,
-            30,
-            {
-                align: "center"
-            }
-        );
-
+        // Student details
         doc.setFontSize(10);
 
-        doc.text(
-            "Name: " + (currentStudent.name || "-"),
-            14,
-            42
-        );
-
-        doc.text(
-            "Roll: " + (currentStudent.roll || "-"),
-            14,
-            49
-        );
-
-        doc.text(
-            "Branch: " + (currentStudent.branch || "-"),
-            14,
-            56
-        );
-
-        doc.text(
-            "Phone: " + (currentStudent.phone || "-"),
-            14,
-            63
-        );
+        doc.text("Name: " + (currentStudent.name || "-"), 14, 62);
+        doc.text("Roll: " + (currentStudent.roll || "-"), 14, 69);
+        doc.text("Branch: " + (currentStudent.branch || "-"), 14, 76);
+        doc.text("Phone: " + (currentStudent.phone || "-"), 14, 83);
 
         doc.text(
             "Generated: " + new Date().toLocaleString(),
             14,
-            70
+            90
         );
 
-        const rows =
-            Array.isArray(records)
-                ? records.map((record, index) => [
-
-                    index + 1,
-
-                    record.book_name || "-",
-
-                    record.author || "-",
-
-                    formatDate(record.issue_date),
-
-                    formatDate(record.due_date),
-
-                    formatDate(record.return_date),
-
-                    record.status || "-"
-
-                ])
-                : [];
+        // Library history table
+        const rows = Array.isArray(records)
+            ? records.map((r, i) => [
+                i + 1,
+                r.book_name || "-",
+                r.author || "-",
+                formatDate(r.issue_date),
+                formatDate(r.due_date),
+                formatDate(r.return_date),
+                r.status || "-"
+            ])
+            : [];
 
         doc.autoTable({
-
-            startY: 77,
+            startY: 97,
 
             head: [[
                 "S.No",
@@ -2760,50 +2708,36 @@ async function generateStudentLibraryReport() {
 
             body: rows.length
                 ? rows
-                : [[
-                    "-",
-                    "No borrowing history",
-                    "-",
-                    "-",
-                    "-",
-                    "-",
-                    "-"
-                ]],
+                : [["-", "No borrowing history", "-", "-", "-", "-", "-"]],
 
             theme: "grid",
 
             styles: {
                 fontSize: 9
             }
-
         });
 
         currentStudentPDF = doc;
 
         if (status) {
-            status.textContent =
-                "Report generated successfully.";
+            status.textContent = "Report generated successfully.";
         }
 
         return doc;
 
     } catch (error) {
-
         console.error(error);
 
         if (status) {
-            status.textContent =
-                "Unable to generate report.";
+            status.textContent = "Unable to generate report.";
         }
 
-        alert(
-            error.message ||
-            "Unable to generate student report"
-        );
+        alert(error.message || "Unable to generate student report");
 
         return null;
     }
 }
+
 
 
 // ================= DOWNLOAD STUDENT REPORT =================
