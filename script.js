@@ -1,4 +1,4 @@
-const API = "http://10.61.33.244:5000";
+const API = "http://10.61.33.244:5000/api";
 
 const BOOK_LIMIT = 4;
 
