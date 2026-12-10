@@ -11,6 +11,7 @@ const ADMIN_PASSWORD = "1234";
 let currentBranch = "";
 let currentStudent = null;
 let currentReport = "";
+let currentBookReport = null;
 
 
 // ================= STORAGE =================
@@ -417,6 +418,7 @@ async function showBookHistory(serial) {
         document.getElementById("bookHistoryTable");
 
     table.innerHTML = "";
+    currentBookReport = null;
 
     try {
 
@@ -437,63 +439,52 @@ async function showBookHistory(serial) {
                 )
             ]);
 
-        const book =
-            await bookResponse.json();
-
-        const records =
-            await historyResponse.json();
+        const book = await bookResponse.json();
+        const records = await historyResponse.json();
 
         if (!bookResponse.ok) {
-
-            alert(
-                book.error ||
-                "Failed to load book"
-            );
-
+            alert(book.error || "Failed to load book");
             return;
         }
 
         if (!historyResponse.ok) {
-
-            alert(
-                records.error ||
-                "Failed to load book history"
-            );
-
+            alert(records.error || "Failed to load book history");
             return;
         }
 
+        currentBookReport = {
+            book: book,
+            records: records
+        };
+
         const title =
-            document.querySelector(
-                "#bookHistorySection h2"
-            );
+            document.querySelector("#bookHistorySection h2");
 
         if (title) {
-
             title.textContent =
-                "Book Borrowing History — " +
-                book.name;
+                "Book Borrowing History — " + book.name;
+        }
+
+        if (!Array.isArray(records) || records.length === 0) {
+            table.innerHTML = `
+                <tr>
+                    <td colspan="6">No borrowing history available.</td>
+                </tr>
+            `;
+            return;
         }
 
         records.forEach((record, index) => {
 
-            const row =
-                document.createElement("tr");
+            const row = document.createElement("tr");
 
             row.innerHTML = `
-
                 <td>${index + 1}</td>
-
                 <td>${record.student_name}</td>
-
                 <td>${record.roll}</td>
-
                 <td>${formatDate(record.issue_date)}</td>
-
                 <td>${formatDate(record.return_date)}</td>
-
                 <td>${record.status}</td>
-
             `;
 
             table.appendChild(row);
@@ -615,7 +606,6 @@ function renderStudents(students) {
             document.createElement("tr");
 
         row.innerHTML = `
-
             <td>${index + 1}</td>
 
             <td>
@@ -630,7 +620,6 @@ function renderStudents(students) {
             <td>${student.phone || "-"}</td>
 
             <td>
-
                 <button
                     onclick="generateStudentQR('${student.roll}')">
                     Generate QR
@@ -640,7 +629,6 @@ function renderStudents(students) {
                     onclick="deleteStudent(${student.id})">
                     Delete
                 </button>
-
             </td>
         `;
 
@@ -817,40 +805,26 @@ async function loadIssuedBooks() {
                 document.createElement("tr");
 
             row.innerHTML = `
-
                 <td>${index + 1}</td>
-
                 <td>${book.book_name}</td>
-
                 <td>${book.author || "-"}</td>
-
                 <td>${formatDate(book.issue_date)}</td>
-
                 <td>${formatDate(book.due_date)}</td>
-
                 <td>${book.status}</td>
-
                 <td>${formatDate(book.return_date)}</td>
 
                 <td>
-
                     ${
                         book.status === "Issued"
-
                         ?
-
                         `<button
                             onclick="returnBook(${book.transaction_id})">
                             Return
                         </button>`
-
                         :
-
                         "-"
                     }
-
                 </td>
-
             `;
 
             table.appendChild(row);
@@ -957,11 +931,6 @@ async function showIssueBook() {
             .getElementById("issueArea")
             .classList.remove("hidden");
 
-        /*
-         * Display today's system date.
-         * This is only for display.
-         * server.js decides the actual issue date.
-         */
         const today =
             new Date();
 
@@ -974,11 +943,6 @@ async function showIssueBook() {
 
         document.getElementById("issueDate").value =
             localDate;
-
-        /*
-         * Due date is now calculated by server.js.
-         * We don't manually set or trust it here.
-         */
 
         loadBookOptions();
 
@@ -1124,10 +1088,6 @@ async function issueBook() {
 
     try {
 
-        /*
-         * Check current limit immediately before issuing.
-         */
-
         const historyResponse =
             await fetch(
                 API +
@@ -1166,9 +1126,6 @@ async function issueBook() {
             return;
         }
 
-
-        // ================= ISSUE API =================
-
         const response =
             await fetch(
                 API + "/transactions/issue",
@@ -1178,14 +1135,6 @@ async function issueBook() {
                     headers: {
                         "Content-Type": "application/json"
                     },
-
-                    /*
-                     * Only send roll and serial.
-                     * server.js automatically calculates:
-                     *
-                     * Issue Date = system date
-                     * Due Date   = issue date + 15 days
-                     */
 
                     body: JSON.stringify({
 
@@ -1266,11 +1215,6 @@ async function returnBook(transactionId) {
                     headers: {
                         "Content-Type": "application/json"
                     },
-
-                    /*
-                     * server.js automatically sets
-                     * return date to system date.
-                     */
 
                     body: JSON.stringify({
 
@@ -2528,4 +2472,130 @@ function downloadReport() {
             ".pdf"
         );
     }
+}
+
+
+// =====================================================
+// INDIVIDUAL BOOK HISTORY PDF REPORT
+// =====================================================
+
+function downloadBookHistoryReport() {
+
+    if (!currentBookReport) {
+        alert("Please select a book first.");
+        return;
+    }
+
+    const { book, records } = currentBookReport;
+    const { jsPDF } = window.jspdf;
+    const doc = new jsPDF();
+
+    const createBookReport = function (logo) {
+
+        if (logo) {
+            doc.addImage(logo, "PNG", 85, 10, 40, 40);
+        }
+
+        doc.setFontSize(18);
+        doc.text("UCEN JNTUK", 105, 58, { align: "center" });
+
+        doc.setFontSize(14);
+        doc.text("Central Library", 105, 67, { align: "center" });
+
+        doc.setFontSize(16);
+        doc.text("Book Borrowing History Report", 105, 77, { align: "center" });
+
+        doc.setFontSize(9);
+        doc.text(
+            "Generated On: " + new Date().toLocaleString(),
+            105,
+            86,
+            { align: "center" }
+        );
+
+        doc.setFontSize(10);
+        doc.text("Book Name: " + (book.name || "-"), 14, 100);
+        doc.text("Serial Number: " + (book.serial || "-"), 14, 107);
+        doc.text("Author: " + (book.author || "-"), 14, 114);
+        doc.text("Total Borrowing Records: " + records.length, 14, 121);
+
+        const tableData = records.map((record, index) => [
+            index + 1,
+            record.student_name || "-",
+            record.roll || "-",
+            formatDate(record.issue_date),
+            formatDate(record.return_date),
+            record.status || "-"
+        ]);
+
+        doc.autoTable({
+            startY: 129,
+            head: [[
+                "S.No",
+                "Student Name",
+                "Roll Number",
+                "Issue Date",
+                "Return Date",
+                "Status"
+            ]],
+            body: tableData.length ? tableData : [[{
+                content: "No borrowing history available.",
+                colSpan: 6,
+                styles: { halign: "center" }
+            }]],
+            theme: "grid",
+            styles: {
+                fontSize: 8,
+                cellPadding: 3
+            },
+            headStyles: {
+                fillColor: [37, 99, 235],
+                textColor: 255,
+                halign: "center"
+            },
+            bodyStyles: {
+                halign: "center"
+            },
+            margin: {
+                bottom: 35
+            }
+        });
+
+        const pageWidth = doc.internal.pageSize.getWidth();
+        const pageHeight = doc.internal.pageSize.getHeight();
+        let signatureY = doc.lastAutoTable.finalY + 18;
+
+        if (signatureY > pageHeight - 20) {
+            doc.addPage();
+            signatureY = 30;
+        }
+
+        doc.setFontSize(10);
+        doc.line(
+            pageWidth - 80,
+            signatureY - 5,
+            pageWidth - 30,
+            signatureY - 5
+        );
+        doc.text(
+            "Librarian Signature",
+            pageWidth - 55,
+            signatureY,
+            { align: "center" }
+        );
+
+        const safeBookName =
+            String(book.name || "Book").replace(/[^a-z0-9]/gi, "_");
+
+        doc.save("Book_History_" + safeBookName + ".pdf");
+    };
+
+    const logo = new Image();
+    logo.src = "logo.png";
+    logo.onload = function () {
+        createBookReport(logo);
+    };
+    logo.onerror = function () {
+        createBookReport(null);
+    };
 }
