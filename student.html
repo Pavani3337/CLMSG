@@ -2,867 +2,823 @@
 <html lang="en">
 
 <head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
 
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Student Portal - CLMSG</title>
 
-<title>Student Portal - CLMSG</title>
+    <link rel="stylesheet" href="style.css">
 
-<link rel="stylesheet" href="style.css">
+    <style>
+        .student-container {
+            max-width: 1000px;
+            margin: 30px auto;
+            padding: 25px;
+            text-align: center;
+        }
 
-<style>
+        .student-container input {
+            width: 90%;
+            max-width: 500px;
+            padding: 12px;
+            margin: 8px;
+            box-sizing: border-box;
+        }
 
-.student-container {
-    max-width: 1000px;
-    margin: 30px auto;
-    padding: 25px;
-    text-align: center;
-}
+        .student-container button {
+            padding: 10px 20px;
+            margin: 10px;
+            cursor: pointer;
+        }
 
-.student-container input {
-    width: 90%;
-    max-width: 500px;
-    padding: 12px;
-    margin: 8px;
-    box-sizing: border-box;
-}
+        #otpSection,
+        #studentDashboard {
+            display: none;
+        }
 
-.student-container button {
-    padding: 10px 20px;
-    margin: 10px;
-    cursor: pointer;
-}
+        .alert-box {
+            margin: 15px 0;
+            padding: 12px;
+            border-radius: 8px;
+        }
 
-#otpSection,
-#studentDashboard {
-    display: none;
-}
+        .table-container {
+            width: 100%;
+            overflow-x: auto;
+            margin: 15px 0;
+        }
 
-.alert-box {
-    margin: 15px 0;
-    padding: 12px;
-    border-radius: 8px;
-}
+        .student-table {
+            width: 100%;
+            border-collapse: collapse;
+            background: rgba(255, 255, 255, 0.85);
+        }
 
-.table-container {
-    width: 100%;
-    overflow-x: auto;
-    margin: 15px 0;
-}
+        .student-table th,
+        .student-table td {
+            border: 1px solid #999;
+            padding: 10px;
+            text-align: center;
+        }
 
-.student-table {
-    width: 100%;
-    border-collapse: collapse;
-    background: rgba(255, 255, 255, 0.85);
-}
+        .student-table th {
+            background: #eeeeee;
+        }
 
-.student-table th,
-.student-table td {
-    border: 1px solid #999;
-    padding: 10px;
-    text-align: center;
-}
+        .student-table tr:hover {
+            background: #f5f5f5;
+        }
 
-.student-table th {
-    background: #eeeeee;
-    font-weight: bold;
-}
+        .status-issued,
+        .status-returned {
+            font-weight: bold;
+        }
 
-.student-table tr:hover {
-    background: #f5f5f5;
-}
+        @media (max-width: 600px) {
 
-.status-issued {
-    font-weight: bold;
-}
+            .student-container {
+                padding: 10px;
+            }
 
-.status-returned {
-    font-weight: bold;
-}
+            .student-table th,
+            .student-table td {
+                padding: 7px;
+                font-size: 13px;
+                white-space: nowrap;
+            }
 
-@media (max-width: 600px) {
-
-    .student-container {
-        padding: 10px;
-    }
-
-    .student-table th,
-    .student-table td {
-        padding: 7px;
-        font-size: 13px;
-        white-space: nowrap;
-    }
-
-}
-
-</style>
+        }
+    </style>
 
 </head>
 
-
 <body>
 
-<h1>College Library Management System</h1>
+    <h1>College Library Management System</h1>
 
 
-<!-- ================= STUDENT LOGIN ================= -->
+    <!-- ================= STUDENT LOGIN ================= -->
 
-<div id="loginSection" class="student-container">
+    <div id="loginSection" class="student-container">
 
-    <h2>Student Login</h2>
-
-    <input
-        type="text"
-        id="studentRoll"
-        placeholder="Enter Roll Number">
-
-    <input
-        type="text"
-        id="studentPhone"
-        placeholder="Registered Mobile Number">
-
-    <br>
-
-    <button onclick="sendOTP()">
-        Send OTP
-    </button>
-
-
-    <!-- OTP SECTION -->
-
-    <div id="otpSection">
-
-        <h3>OTP Verification</h3>
+        <h2>Student Login</h2>
 
         <input
             type="text"
-            id="studentOTP"
-            placeholder="Enter OTP"
-            maxlength="6">
+            id="studentRoll"
+            placeholder="Enter Roll Number"
+        >
+
+        <input
+            type="text"
+            id="studentPhone"
+            placeholder="Registered Mobile Number"
+        >
 
         <br>
 
-        <button onclick="verifyOTP()">
-            Verify OTP
+        <button id="sendOTPButton" onclick="sendOTP()">
+            Send OTP
         </button>
 
-    </div>
 
-</div>
+        <!-- OTP VERIFICATION -->
 
+        <div id="otpSection">
 
-<!-- ================= STUDENT DASHBOARD ================= -->
+            <h3>OTP Verification</h3>
 
-<div id="studentDashboard" class="student-container">
+            <input
+                type="text"
+                id="studentOTP"
+                placeholder="Enter 6-digit OTP"
+                maxlength="6"
+                inputmode="numeric"
+            >
 
-    <h2>Student Dashboard</h2>
+            <br>
 
-    <div id="studentDetails"></div>
+            <button id="verifyOTPButton" onclick="verifyOTP()">
+                Verify OTP
+            </button>
 
-
-    <h3 id="bookCount">
-        Books Issued: 0 / 4
-    </h3>
-
-
-    <!-- DUE DATE ALERTS -->
-
-    <div class="alert-box">
-
-        <h3>🔔 Due-Date Alerts</h3>
-
-        <div id="alerts">
-            No alerts.
         </div>
 
     </div>
 
 
-    <hr>
+    <!-- ================= STUDENT DASHBOARD ================= -->
+
+    <div id="studentDashboard" class="student-container">
+
+        <h2>Student Dashboard</h2>
+
+        <div id="studentDetails"></div>
+
+        <h3 id="bookCount">
+            Books Issued: 0 / 4
+        </h3>
 
 
-    <!-- CURRENTLY ISSUED BOOKS -->
+        <!-- DUE DATE ALERTS -->
 
-    <h3>Currently Issued Books</h3>
+        <div class="alert-box">
 
-    <div id="issuedBooks">
-        Loading...
+            <h3>🔔 Due-Date Alerts</h3>
+
+            <div id="alerts">
+                No alerts.
+            </div>
+
+        </div>
+
+        <hr>
+
+
+        <!-- CURRENTLY ISSUED BOOKS -->
+
+        <h3>Currently Issued Books</h3>
+
+        <div id="issuedBooks">
+            Loading...
+        </div>
+
+        <hr>
+
+
+        <!-- BORROWING HISTORY -->
+
+        <h3>Borrowing History</h3>
+
+        <div id="history">
+            Loading...
+        </div>
+
+        <hr>
+
+
+        <!-- BOOK SEARCH -->
+
+        <h3>Search Books</h3>
+
+        <input
+            type="text"
+            id="bookSearch"
+            placeholder="Enter book name"
+        >
+
+        <button onclick="searchBooks()">
+            Search
+        </button>
+
+        <div id="searchResults"></div>
+
+        <br>
+
+        <button onclick="logoutStudent()">
+            Logout
+        </button>
+
     </div>
 
 
-    <hr>
+    <script>
+
+        // ================= API CONFIGURATION =================
+
+        const API = "http://localhost:5000/api";
 
 
-    <!-- BORROWING HISTORY -->
+        // ================= SEND OTP =================
 
-    <h3>Borrowing History</h3>
+        async function sendOTP() {
 
-    <div id="history">
-        Loading...
-    </div>
+            const roll = document.getElementById("studentRoll").value.trim();
+            const phone = document.getElementById("studentPhone").value.trim();
 
+            if (!roll || !phone) {
 
-    <hr>
+                alert("Please enter Roll Number and Registered Mobile Number.");
+                return;
 
-
-    <!-- BOOK SEARCH -->
-
-    <h3>Search Books</h3>
-
-    <input
-        type="text"
-        id="bookSearch"
-        placeholder="Enter book name">
-
-    <button onclick="searchBooks()">
-        Search
-    </button>
-
-    <div id="searchResults"></div>
-
-
-    <br>
-
-    <button onclick="logoutStudent()">
-        Logout
-    </button>
-
-</div>
-
-
-<script>
-
-
-/* ================= SEND OTP ================= */
-
-async function sendOTP() {
-
-    const roll =
-        document
-        .getElementById("studentRoll")
-        .value
-        .trim();
-
-    const phone =
-        document
-        .getElementById("studentPhone")
-        .value
-        .trim();
-
-
-    if (!roll || !phone) {
-
-        alert(
-            "Please enter Roll Number and Registered Mobile Number."
-        );
-
-        return;
-    }
-
-
-    try {
-
-        const response = await fetch(
-
-              "http://10.61.33.244:5000/api/student/send-otp",
-            {
-                method: "POST",
-
-                headers: {
-                    "Content-Type": "application/json"
-                },
-
-                body: JSON.stringify({
-
-                    roll: roll,
-
-                    phone: phone
-
-                })
             }
 
-        );
+            const button = document.getElementById("sendOTPButton");
 
+            button.disabled = true;
+            button.innerText = "Sending...";
 
-        const data = await response.json();
+            try {
 
+                const response = await fetch(API + "/student/send-otp", {
 
-        if (!response.ok) {
+                    method: "POST",
 
-            alert(
-                data.message ||
-                "Unable to generate OTP."
-            );
+                    credentials: "include",
 
-            return;
-        }
+                    headers: {
+                        "Content-Type": "application/json"
+                    },
 
+                    body: JSON.stringify({
+                        roll: roll,
+                        phone: phone
+                    })
 
-        document
-            .getElementById("otpSection")
-            .style.display = "block";
+                });
 
+                const data = await response.json();
 
-        alert(
-            "OTP generated. Check the Node.js terminal."
-        );
+                if (!response.ok) {
 
+                    alert(data.message || "Unable to generate OTP.");
+                    return;
 
-    } catch (error) {
+                }
 
-        console.error(error);
+                document.getElementById("otpSection").style.display = "block";
 
-        alert(
-            "Unable to connect to CLMSG server."
-        );
+                alert("OTP generated successfully. Check your Node.js terminal.");
 
-    }
+            } catch (error) {
 
-}
+                console.error("Send OTP error:", error);
 
+                alert("Unable to connect to CLMSG server. Check whether the backend is running.");
 
-/* ================= VERIFY OTP ================= */
+            } finally {
 
-async function verifyOTP() {
+                button.disabled = false;
+                button.innerText = "Send OTP";
 
-    const roll =
-        document
-        .getElementById("studentRoll")
-        .value
-        .trim();
-
-    const otp =
-        document
-        .getElementById("studentOTP")
-        .value
-        .trim();
-
-
-    if (!otp) {
-
-        alert("Please enter OTP.");
-
-        return;
-    }
-
-
-    try {
-
-        const response = await fetch(
-
-           "http://10.61.33.244:5000/api/student/verify-otp",
-
-            {
-                method: "POST",
-
-                headers: {
-                    "Content-Type": "application/json"
-                },
-
-                body: JSON.stringify({
-
-                    roll: roll,
-
-                    otp: otp
-
-                })
             }
 
-        );
+        }
 
 
-        const data = await response.json();
+        // ================= VERIFY OTP =================
+
+        async function verifyOTP() {
+
+            const roll = document.getElementById("studentRoll").value.trim();
+            const otp = document.getElementById("studentOTP").value.trim();
+
+            if (!roll || !otp) {
+
+                alert("Please enter Roll Number and OTP.");
+                return;
+
+            }
+
+            if (!/^\d{6}$/.test(otp)) {
+
+                alert("Please enter a valid 6-digit OTP.");
+                return;
+
+            }
+
+            const button = document.getElementById("verifyOTPButton");
+
+            button.disabled = true;
+            button.innerText = "Verifying...";
+
+            try {
+
+                const response = await fetch(API + "/student/verify-otp", {
+
+                    method: "POST",
+
+                    credentials: "include",
+
+                    headers: {
+                        "Content-Type": "application/json"
+                    },
+
+                    body: JSON.stringify({
+                        roll: roll,
+                        otp: otp
+                    })
+
+                });
+
+                const data = await response.json();
+
+                if (!response.ok) {
+
+                    alert(data.message || "OTP verification failed.");
+                    return;
+
+                }
+
+                if (!data.student) {
+
+                    alert("Student information was not received.");
+                    return;
+
+                }
+
+                document.getElementById("loginSection").style.display = "none";
+
+                document.getElementById("studentDashboard").style.display = "block";
+
+                await loadStudentDashboard();
+
+                alert("Student login successful.");
+
+            } catch (error) {
+
+                console.error("Verify OTP error:", error);
+
+                alert("Unable to connect to CLMSG server.");
+
+            } finally {
+
+                button.disabled = false;
+                button.innerText = "Verify OTP";
+
+            }
+
+        }
 
 
-        if (!response.ok) {
+        // ================= LOAD DASHBOARD =================
 
-            alert(
-                data.message ||
-                "OTP verification failed."
+        async function loadStudentDashboard() {
+
+            try {
+
+                const response = await fetch(API + "/student/dashboard", {
+
+                    method: "GET",
+
+                    credentials: "include"
+
+                });
+
+                const data = await response.json();
+
+                if (!response.ok) {
+
+                    throw new Error(data.message || "Unable to load dashboard.");
+
+                }
+
+                const student = data.student;
+                const currentBooks = data.currentBooks || [];
+                const history = data.history || [];
+
+
+                // STUDENT DETAILS
+
+                document.getElementById("studentDetails").innerHTML =
+
+                    "<p>Name: " + escapeHTML(student.name) + "</p>" +
+
+                    "<p>Roll Number: " + escapeHTML(student.roll) + "</p>" +
+
+                    "<p>Branch: " + escapeHTML(student.branch) + "</p>";
+
+
+                // BOOK COUNT
+
+                document.getElementById("bookCount").innerText =
+
+                    "Books Issued: " +
+                    data.issuedBooks +
+                    " / " +
+                    data.bookLimit;
+
+
+                // CURRENTLY ISSUED BOOKS
+
+                let issuedHTML = "";
+                let alertsHTML = "";
+
+                if (currentBooks.length === 0) {
+
+                    issuedHTML = "<p>No books currently issued.</p>";
+
+                    alertsHTML = "<p>No alerts.</p>";
+
+                } else {
+
+                    issuedHTML =
+
+                        "<div class='table-container'>" +
+
+                        "<table class='student-table'>" +
+
+                        "<tr>" +
+                        "<th>Book</th>" +
+                        "<th>Author</th>" +
+                        "<th>Issue Date</th>" +
+                        "<th>Due Date</th>" +
+                        "<th>Status</th>" +
+                        "</tr>";
+
+
+                    currentBooks.forEach(book => {
+
+                        issuedHTML +=
+
+                            "<tr>" +
+
+                            "<td>" + escapeHTML(book.name) + "</td>" +
+
+                            "<td>" + escapeHTML(book.author || "-") + "</td>" +
+
+                            "<td>" + formatDate(book.issue_date) + "</td>" +
+
+                            "<td>" + formatDate(book.due_date) + "</td>" +
+
+                            "<td class='status-issued'>" +
+                            escapeHTML(book.status) +
+                            "</td>" +
+
+                            "</tr>";
+
+
+                        const alertMessage = getDueAlert(book.due_date);
+
+                        if (alertMessage) {
+
+                            alertsHTML +=
+
+                                "<p><b>" +
+                                escapeHTML(book.name) +
+                                "</b> - " +
+                                alertMessage +
+                                "</p>";
+
+                        }
+
+                    });
+
+
+                    issuedHTML += "</table></div>";
+
+                    if (!alertsHTML) {
+
+                        alertsHTML = "<p>No alerts.</p>";
+
+                    }
+
+                }
+
+                document.getElementById("issuedBooks").innerHTML = issuedHTML;
+
+                document.getElementById("alerts").innerHTML = alertsHTML;
+
+
+                // BORROWING HISTORY
+
+                let historyHTML = "";
+
+                if (history.length === 0) {
+
+                    historyHTML = "<p>No borrowing history.</p>";
+
+                } else {
+
+                    historyHTML =
+
+                        "<div class='table-container'>" +
+
+                        "<table class='student-table'>" +
+
+                        "<tr>" +
+                        "<th>Book</th>" +
+                        "<th>Issue Date</th>" +
+                        "<th>Return Date</th>" +
+                        "<th>Status</th>" +
+                        "</tr>";
+
+
+                    history.forEach(book => {
+
+                        const statusClass =
+
+                            book.status === "Returned"
+                                ? "status-returned"
+                                : "status-issued";
+
+
+                        historyHTML +=
+
+                            "<tr>" +
+
+                            "<td>" + escapeHTML(book.book_name) + "</td>" +
+
+                            "<td>" + formatDate(book.issue_date) + "</td>" +
+
+                            "<td>" + formatDate(book.return_date) + "</td>" +
+
+                            "<td class='" + statusClass + "'>" +
+                            escapeHTML(book.status) +
+                            "</td>" +
+
+                            "</tr>";
+
+                    });
+
+
+                    historyHTML += "</table></div>";
+
+                }
+
+                document.getElementById("history").innerHTML = historyHTML;
+
+            } catch (error) {
+
+                console.error("Dashboard error:", error);
+
+                document.getElementById("issuedBooks").innerHTML =
+                    "<p>Unable to load issued books.</p>";
+
+                document.getElementById("history").innerHTML =
+                    "<p>Unable to load borrowing history.</p>";
+
+                alert(error.message);
+
+            }
+
+        }
+
+
+        // ================= DATE FORMAT =================
+
+        function formatDate(value) {
+
+            if (!value) {
+
+                return "-";
+
+            }
+
+            return String(value).split("T")[0];
+
+        }
+
+
+        // ================= DUE DATE ALERT =================
+
+        function getDueAlert(dueDate) {
+
+            if (!dueDate) {
+
+                return "";
+
+            }
+
+            const parts = String(dueDate).split("T")[0].split("-");
+
+            if (parts.length !== 3) {
+
+                return "";
+
+            }
+
+            const due = new Date(
+
+                Number(parts[0]),
+                Number(parts[1]) - 1,
+                Number(parts[2])
+
             );
 
-            return;
-        }
+            const today = new Date();
 
+            today.setHours(0, 0, 0, 0);
 
-        document
-            .getElementById("loginSection")
-            .style.display = "none";
+            due.setHours(0, 0, 0, 0);
 
+            const difference = Math.round(
 
-        document
-            .getElementById("studentDashboard")
-            .style.display = "block";
+                (due - today) / (1000 * 60 * 60 * 24)
 
-
-        loadStudentDashboard(
-            data.student.roll
-        );
-
-
-        alert(
-            "Student login successful."
-        );
-
-
-    } catch (error) {
-
-        console.error(error);
-
-        alert(
-            "Unable to connect to CLMSG server."
-        );
-
-    }
-
-}
-
-
-/* ================= LOAD DASHBOARD ================= */
-
-async function loadStudentDashboard(roll) {
-
-    try {
-
-        const response = await fetch(
-
-            "http://10.61.33.244:5000" +
-            encodeURIComponent(roll) +
-            "/dashboard"
-
-        );
-
-
-        const data = await response.json();
-
-
-        if (!response.ok) {
-
-            alert(
-                data.message ||
-                "Unable to load dashboard."
             );
 
-            return;
-        }
+            if (difference > 3) return "";
 
+            if (difference === 3) return "📚 Book is due in 3 days";
 
-        /* STUDENT DETAILS */
+            if (difference === 2) return "📚 Book is due in 2 days";
 
-        document
-            .getElementById("studentDetails")
-            .innerHTML =
+            if (difference === 1) return "📚 Book is due tomorrow";
 
-            "<p>Name: " +
-            data.student.name +
-            "</p>" +
+            if (difference === 0) return "⚠️ Book is due today";
 
-            "<p>Roll Number: " +
-            data.student.roll +
-            "</p>" +
-
-            "<p>Branch: " +
-            data.student.branch +
-            "</p>";
-
-
-        /* BOOK COUNT */
-
-        document
-            .getElementById("bookCount")
-            .innerText =
-
-            "Books Issued: " +
-            data.issuedBooks +
-            " / " +
-            data.bookLimit;
-
-
-        /* CURRENT BOOKS */
-
-        /* CURRENT BOOKS */
-
-let issuedHTML = "";
-let alertsHTML = "";
-
-if (data.issued.length === 0) {
-
-    issuedHTML =
-        "<p>No books currently issued.</p>";
-
-    alertsHTML =
-        "<p>No alerts.</p>";
-
-} else {
-
-    issuedHTML =
-        "<div class='table-container'>" +
-
-        "<table class='student-table'>" +
-
-        "<tr>" +
-        "<th>Book</th>" +
-        "<th>Author</th>" +
-        "<th>Issue Date</th>" +
-        "<th>Due Date</th>" +
-        "<th>Status</th>" +
-        "</tr>";
-
-
-    data.issued.forEach(book => {
-
-        issuedHTML +=
-
-            "<tr>" +
-
-            "<td>" +
-            book.book_name +
-            "</td>" +
-
-            "<td>" +
-            (book.author || "-") +
-            "</td>" +
-
-            "<td>" +
-            formatDate(book.issue_date) +
-            "</td>" +
-
-            "<td>" +
-            formatDate(book.due_date) +
-            "</td>" +
-
-            "<td class='status-issued'>" +
-            book.status +
-            "</td>" +
-
-            "</tr>";
-
-
-        const alert =
-            getDueAlert(book.due_date);
-
-
-        if (alert) {
-
-            alertsHTML +=
-
-                "<p>" +
-
-                "<b>" +
-                book.book_name +
-                "</b> - " +
-
-                alert +
-
-                "</p>";
+            return "🚨 Book is overdue by " + Math.abs(difference) + " day(s)";
 
         }
 
-    });
 
+        // ================= BOOK SEARCH =================
 
-    issuedHTML +=
+        async function searchBooks() {
 
-        "</table>" +
-        "</div>";
+            const search = document.getElementById("bookSearch").value.trim();
 
-}
+            if (!search) {
 
+                alert("Please enter a book name.");
+                return;
 
-document.getElementById("issuedBooks").innerHTML =
-    issuedHTML;
+            }
 
-document.getElementById("alerts").innerHTML =
-    alertsHTML;
+            try {
 
+                const response = await fetch(
 
+                    API + "/student/books?search=" + encodeURIComponent(search),
 
-        /* BORROWING HISTORY */
+                    {
+                        method: "GET",
+                        credentials: "include"
+                    }
 
-        /* BORROWING HISTORY */
+                );
 
-let historyHTML = "";
+                const data = await response.json();
 
-if (data.history.length === 0) {
+                if (!response.ok) {
 
-    historyHTML =
-        "<p>No borrowing history.</p>";
+                    throw new Error(data.message || "Book search failed.");
 
-} else {
+                }
 
-    historyHTML =
+                const books = data.books || [];
 
-        "<div class='table-container'>" +
+                if (books.length === 0) {
 
-        "<table class='student-table'>" +
+                    document.getElementById("searchResults").innerHTML =
+                        "<p>No books found.</p>";
 
-        "<tr>" +
-        "<th>Book</th>" +
-        "<th>Issue Date</th>" +
-        "<th>Return Date</th>" +
-        "<th>Status</th>" +
-        "</tr>";
+                    return;
 
+                }
 
-    data.history.forEach(book => {
+                let html =
 
-        const statusClass =
-            book.status === "Returned"
-            ? "status-returned"
-            : "status-issued";
+                    "<div class='table-container'>" +
 
+                    "<table class='student-table'>" +
 
-        historyHTML +=
+                    "<tr>" +
+                    "<th>Book</th>" +
+                    "<th>Author</th>" +
+                    "<th>Available Copies</th>" +
+                    "</tr>";
 
-            "<tr>" +
 
-            "<td>" +
-            book.book_name +
-            "</td>" +
+                books.forEach(book => {
 
-            "<td>" +
-            formatDate(book.issue_date) +
-            "</td>" +
+                    html +=
 
-            "<td>" +
-            formatDate(book.return_date) +
-            "</td>" +
+                        "<tr>" +
 
-            "<td class='" +
-            statusClass +
-            "'>" +
-            book.status +
-            "</td>" +
+                        "<td>" + escapeHTML(book.name) + "</td>" +
 
-            "</tr>";
+                        "<td>" + escapeHTML(book.author || "-") + "</td>" +
 
-    });
+                        "<td>" + book.available_copies + "</td>" +
 
+                        "</tr>";
 
-    historyHTML +=
+                });
 
-        "</table>" +
-        "</div>";
 
-}
+                html += "</table></div>";
 
+                document.getElementById("searchResults").innerHTML = html;
 
-document.getElementById("history").innerHTML =
-    historyHTML;
+            } catch (error) {
 
+                console.error("Book search error:", error);
 
-    } catch (error) {
+                alert(error.message);
 
-        console.error(error);
+            }
 
-        alert(
-            "Unable to load student dashboard."
-        );
+        }
 
-    }
 
-}
+        // ================= LOGOUT =================
 
+        async function logoutStudent() {
 
-/* ================= DATE FORMAT ================= */
+            try {
 
-function formatDate(value) {
+                const response = await fetch(API + "/student/logout", {
 
-    if (!value) {
+                    method: "POST",
 
-        return "-";
+                    credentials: "include"
 
-    }
+                });
 
+                const data = await response.json();
 
-    return String(value)
-        .split("T")[0];
+                if (!response.ok) {
 
-}
+                    throw new Error(data.message || "Logout failed.");
 
+                }
 
-/* ================= DUE DATE ALERT ================= */
+                document.getElementById("studentDashboard").style.display = "none";
 
-function getDueAlert(dueDate) {
+                document.getElementById("loginSection").style.display = "block";
 
-    if (!dueDate) {
+                document.getElementById("studentRoll").value = "";
 
-        return "";
+                document.getElementById("studentPhone").value = "";
 
-    }
+                document.getElementById("studentOTP").value = "";
 
+                document.getElementById("otpSection").style.display = "none";
 
-    /*
-       MySQL DATE is YYYY-MM-DD.
-       Create the date in local time to
-       avoid timezone/date-shift problems.
-    */
+                document.getElementById("studentDetails").innerHTML = "";
 
-    const parts =
-        String(dueDate)
-        .split("T")[0]
-        .split("-");
+                document.getElementById("issuedBooks").innerHTML = "Loading...";
 
+                document.getElementById("history").innerHTML = "Loading...";
 
-    if (parts.length !== 3) {
+                document.getElementById("alerts").innerHTML = "No alerts.";
 
-        return "";
+                document.getElementById("searchResults").innerHTML = "";
 
-    }
+                document.getElementById("bookSearch").value = "";
 
+                alert("Logged out successfully.");
 
-    const due =
-        new Date(
-            Number(parts[0]),
-            Number(parts[1]) - 1,
-            Number(parts[2])
-        );
+            } catch (error) {
 
+                console.error("Logout error:", error);
 
-    const today =
-        new Date();
+                alert(error.message);
 
-    today.setHours(
-        0,
-        0,
-        0,
-        0
-    );
+            }
 
+        }
 
-    due.setHours(
-        0,
-        0,
-        0,
-        0
-    );
 
+        // ================= HTML ESCAPE =================
 
-    const difference =
+        function escapeHTML(value) {
 
-        Math.round(
-            (due - today) /
-            (1000 * 60 * 60 * 24)
-        );
+            return String(value ?? "").replace(/[&<>"']/g, character => ({
 
+                "&": "&amp;",
+                "<": "&lt;",
+                ">": "&gt;",
+                '"': "&quot;",
+                "'": "&#039;"
 
-    if (difference > 3) {
+            })[character]);
 
-        return "";
+        }
 
-    }
-
-
-    if (difference === 3) {
-
-        return "📚 Book is due in 3 days";
-
-    }
-
-
-    if (difference === 2) {
-
-        return "📚 Book is due in 2 days";
-
-    }
-
-
-    if (difference === 1) {
-
-        return "📚 Book is due tomorrow";
-
-    }
-
-
-    if (difference === 0) {
-
-        return "⚠️ Book is due today";
-
-    }
-
-
-    return "🚨 Book is overdue by " +
-           Math.abs(difference) +
-           " day(s)";
-
-}
-
-
-/* ================= BOOK SEARCH ================= */
-
-/*
-   Step 5 will connect this function
-   to the MySQL books API.
-*/
-
-function searchBooks() {
-
-    alert(
-        "Book search will be connected in the next step."
-    );
-
-}
-
-
-/* ================= LOGOUT ================= */
-
-function logoutStudent() {
-
-    document
-        .getElementById("studentDashboard")
-        .style.display = "none";
-
-
-    document
-        .getElementById("loginSection")
-        .style.display = "block";
-
-
-    document
-        .getElementById("studentRoll")
-        .value = "";
-
-
-    document
-        .getElementById("studentPhone")
-        .value = "";
-
-
-    document
-        .getElementById("studentOTP")
-        .value = "";
-
-
-    document
-        .getElementById("otpSection")
-        .style.display = "none";
-
-
-    document
-        .getElementById("studentDetails")
-        .innerHTML = "";
-
-
-    document
-        .getElementById("issuedBooks")
-        .innerHTML =
-        "Loading...";
-
-
-    document
-        .getElementById("history")
-        .innerHTML =
-        "Loading...";
-
-
-    document
-        .getElementById("alerts")
-        .innerHTML =
-        "No alerts.";
-
-}
-
-</script>
+    </script>
 
 </body>
 
